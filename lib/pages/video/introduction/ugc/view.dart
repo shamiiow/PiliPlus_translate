@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/fr/ml_translate.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
@@ -125,6 +126,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   ),
                   const SizedBox(height: 8),
                   _buildTitle(isLoading, isHorizontal, videoDetail),
+                  if (!isLoading) MlTranslationLine(videoDetail.title),
                   const SizedBox(height: 8),
                   Stack(
                     clipBehavior: .none,
@@ -294,6 +296,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
       SelectionText.rich(
         buildDesc(descV2),
         style: const TextStyle(height: 1.4),
+      ),
+      MlTranslationLine(
+        descV2.map((e) => e.rawText ?? '').join(),
+        auto: false,
       ),
     ],
     NoTranslucentArea(

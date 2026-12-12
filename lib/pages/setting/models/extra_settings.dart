@@ -1,6 +1,7 @@
 import 'dart:io' show Platform, Directory;
 
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/fr/ml_translate.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart'
     show RefreshIndicator, displacement, refreshDragExtent;
@@ -38,6 +39,23 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 
 List<SettingsModel> get extraSettings => [
+  if (MlTranslate.supported) ...[
+    const SwitchModel(
+      title: 'Auto-translate / Traduction auto',
+      subtitle: 'Titles & comments, on-device (ML Kit)',
+      leading: Icon(Icons.translate),
+      setKey: MlTranslate.keyEnabled,
+      defaultVal: true,
+    ),
+    const SwitchModel(
+      title: 'Français (off = English)',
+      subtitle: 'Langue de traduction / Translation language',
+      leading: Icon(Icons.language),
+      setKey: MlTranslate.keyFrench,
+      defaultVal: false,
+      onChanged: _mlLanguageChanged,
+    ),
+  ],
   if (PlatformUtils.isDesktop) ...[
     SwitchModel(
       title: '退出时最小化',
@@ -603,3 +621,5 @@ void _showCacheDialog(BuildContext context, VoidCallback setState) {
     ),
   );
 }
+
+void _mlLanguageChanged(bool value) => MlTranslate.reset();

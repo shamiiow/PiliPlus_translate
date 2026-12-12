@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/fr/ml_translate.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -146,7 +147,8 @@ class VideoCardH extends StatelessWidget {
       child: Column(
         crossAxisAlignment: .start,
         children: [
-          if (videoItem.titleList?.isNotEmpty == true)
+          if (videoItem.titleList?.isNotEmpty == true &&
+              !MlTranslate.enabled)
             Expanded(
               child: Text.rich(
                 overflow: .ellipsis,
@@ -172,7 +174,7 @@ class VideoCardH extends StatelessWidget {
             )
           else
             Expanded(
-              child: Text(
+              child: MlTranslatedText(
                 videoItem.title,
                 textAlign: .start,
                 style: TextStyle(

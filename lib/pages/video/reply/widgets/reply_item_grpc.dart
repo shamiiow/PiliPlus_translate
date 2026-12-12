@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliPlus/fr/ml_translate.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -522,7 +523,14 @@ class ReplyItemGrpc extends StatelessWidget {
         voteOption: replyControl.hasVoteOption()
             ? _buildVoteOption(colorScheme, replyControl.voteOption)
             : null,
-        message: _buildMessageWidget(context, colorScheme, replyControl),
+        message: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildMessageWidget(context, colorScheme, replyControl),
+            MlTranslationLine(replyItem.content.message, auto: false),
+          ],
+        ),
         pictures: _buildPictures(),
         actions: replyLevel == 0
             ? null
