@@ -65,22 +65,16 @@ abstract final class MlTranslate {
   static Future<bool> _init(bool fr) async {
     try {
       final target = fr ? TranslateLanguage.french : TranslateLanguage.english;
-      final manager = OnDeviceTranslatorModelManager();
-      for (final lang in [TranslateLanguage.chinese, target]) {
-        if (!await manager.isModelDownloaded(lang.bcpCode)) {
-          final ok = await manager
-              .downloadModel(lang.bcpCode, isWifiRequired: false)
-              .timeout(const Duration(minutes: 5));
-          if (!ok && !await manager.isModelDownloaded(lang.bcpCode)) {
-            throw Exception('model download failed: ${lang.bcpCode}');
-          }
-        }
-      }
       final old = _translator;
-      _translator = OnDeviceTranslator(
+      final t = OnDeviceTranslator(
         sourceLanguage: TranslateLanguage.chinese,
         targetLanguage: target,
       );
+      // translateText télécharge lui-même les modèles si nécessaire.
+      await t
+          .translateText('\u4f60\u597d')
+          .timeout(const Duration(minutes: 5));
+      _translator = t;
       unawaited(old?.close());
       _lastFail = null;
       return true;
@@ -110,7 +104,8 @@ abstract final class MlTranslate {
     final target = french ? TranslateLanguage.french : TranslateLanguage.english;
     final sw = Stopwatch()..start();
     try {
-      for (final lang in [TranslateLanguage.chinese, target]) {
+      try {
+        for (final lang in [TranslateLanguage.chinese, target]) {
         final has = await manager.isModelDownloaded(lang.bcpCode);
         b.writeln('Model ${lang.bcpCode}: ${has ? 'OK' : 'missing'}');
         if (!has) {
@@ -123,13 +118,22 @@ abstract final class MlTranslate {
             '${await manager.isModelDownloaded(lang.bcpCode)}',
           );
         }
+        }
+      } catch (e) {
+        final msg = '$e';
+        b.writeln(
+          'Model manager error (ignored): '
+          '${msg.length > 300 ? msg.substring(0, 300) : msg}',
+        );
       }
+      b.writeln('Translating (downloads models if needed)...');
       final t = OnDeviceTranslator(
         sourceLanguage: TranslateLanguage.chinese,
         targetLanguage: target,
       );
       const sample = '\u4eca\u5929\u5929\u6c14\u5f88\u597d';
-      final out = await t.translateText(sample).timeout(const Duration(minutes: 2));
+      final out = await t.translateText(sample).timeout(const Duration(minutes: 5));
+      b.writeln('Done in ${sw.elapsed.inSeconds}s');
       await t.close();
       b.writeln('Test: "$sample" -> "$out"');
       retry();
