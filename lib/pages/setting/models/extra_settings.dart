@@ -55,6 +55,12 @@ List<SettingsModel> get extraSettings => [
       defaultVal: false,
       onChanged: _mlLanguageChanged,
     ),
+    const NormalModel(
+      title: 'Translation test / Diagnostic',
+      subtitle: 'Download models & show errors',
+      leading: Icon(Icons.bug_report_outlined),
+      onTap: _mlDiagnose,
+    ),
   ],
   if (PlatformUtils.isDesktop) ...[
     SwitchModel(
@@ -623,3 +629,31 @@ void _showCacheDialog(BuildContext context, VoidCallback setState) {
 }
 
 void _mlLanguageChanged(bool value) => MlTranslate.reset();
+
+Future<void> _mlDiagnose(BuildContext context, VoidCallback setState) async {
+  SmartDialog.showLoading(msg: 'Testing... (model download can take minutes)');
+  String report;
+  try {
+    report = await MlTranslate.diagnose();
+  } finally {
+    SmartDialog.dismiss();
+  }
+  if (!context.mounted) return;
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Translation diagnostic'),
+      content: SingleChildScrollView(child: SelectableText(report)),
+      actions: [
+        TextButton(
+          onPressed: () => Utils.copyText(report),
+          child: const Text('Copy'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
+}

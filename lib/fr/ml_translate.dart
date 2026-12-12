@@ -21,6 +21,7 @@ abstract final class MlTranslate {
   static bool? _translatorFrench;
   static Future<bool>? _ready;
   static DateTime? _lastFail;
+  static String? lastError;
 
   static bool get supported => Platform.isAndroid || Platform.isIOS;
 
@@ -67,7 +68,12 @@ abstract final class MlTranslate {
       final manager = OnDeviceTranslatorModelManager();
       for (final lang in [TranslateLanguage.chinese, target]) {
         if (!await manager.isModelDownloaded(lang.bcpCode)) {
-          await manager.downloadModel(lang.bcpCode, isWifiRequired: false);
+          final ok = await manager
+              .downloadModel(lang.bcpCode, isWifiRequired: false)
+              .timeout(const Duration(minutes: 5));
+          if (!ok && !await manager.isModelDownloaded(lang.bcpCode)) {
+            throw Exception('model download failed: ${lang.bcpCode}');
+          }
         }
       }
       final old = _translator;
@@ -80,11 +86,61 @@ abstract final class MlTranslate {
       return true;
     } catch (e) {
       debugPrint('MlTranslate init error: $e');
+      lastError = '$e';
       _ready = null;
       _translatorFrench = null;
       _lastFail = DateTime.now();
       return false;
     }
+  }
+
+  static void retry() {
+    _lastFail = null;
+    lastError = null;
+  }
+
+  /// Rapport de diagnostic affiché depuis les réglages.
+  static Future<String> diagnose() async {
+    final b = StringBuffer()
+      ..writeln('Platform supported: $supported')
+      ..writeln('Enabled: $enabled')
+      ..writeln('Target: ${french ? 'French' : 'English'}');
+    if (!supported) return b.toString();
+    final manager = OnDeviceTranslatorModelManager();
+    final target = french ? TranslateLanguage.french : TranslateLanguage.english;
+    final sw = Stopwatch()..start();
+    try {
+      for (final lang in [TranslateLanguage.chinese, target]) {
+        final has = await manager.isModelDownloaded(lang.bcpCode);
+        b.writeln('Model ${lang.bcpCode}: ${has ? 'OK' : 'missing'}');
+        if (!has) {
+          b.writeln('Downloading ${lang.bcpCode}...');
+          final ok = await manager
+              .downloadModel(lang.bcpCode, isWifiRequired: false)
+              .timeout(const Duration(minutes: 5));
+          b.writeln(
+            '  -> result: $ok (${sw.elapsed.inSeconds}s), now: '
+            '${await manager.isModelDownloaded(lang.bcpCode)}',
+          );
+        }
+      }
+      final t = OnDeviceTranslator(
+        sourceLanguage: TranslateLanguage.chinese,
+        targetLanguage: target,
+      );
+      const sample = '\u4eca\u5929\u5929\u6c14\u5f88\u597d';
+      final out = await t.translateText(sample).timeout(const Duration(minutes: 2));
+      await t.close();
+      b.writeln('Test: "$sample" -> "$out"');
+      retry();
+      _ready = null;
+      _translator = null;
+      _translatorFrench = null;
+    } catch (e) {
+      b.writeln('ERROR: $e');
+    }
+    if (lastError != null) b.writeln('Last error: $lastError');
+    return b.toString();
   }
 
   static Future<String?> translate(String text) {
@@ -105,6 +161,7 @@ abstract final class MlTranslate {
       return result;
     } catch (e) {
       debugPrint('MlTranslate error: $e');
+      lastError = '$e';
       return null;
     } finally {
       _pending.remove(key);
@@ -276,7 +333,24 @@ class _MlTranslationLineState extends State<MlTranslationLine> {
         ),
       );
     }
-    if (_requested) return const SizedBox.shrink(); // échec : on n'insiste pas
+    if (_requested) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() {
+          MlTranslate.retry();
+          _start();
+        }),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 2),
+          child: Text(
+            '\u26a0 ${MlTranslate.lastError ?? 'Translation failed'} (tap to retry)',
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: colorScheme.error),
+          ),
+        ),
+      );
+    }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(_start),
