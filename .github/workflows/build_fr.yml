@@ -39,9 +39,21 @@ jobs:
               run: lib/scripts/build.ps1 android
 
             - name: Build APK
+              shell: bash
               run: |
+                  set -o pipefail
                   flutter pub get
-                  flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
+                  flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub 2>&1 | tee build.log
+
+            - name: Report errors
+              if: failure()
+              shell: bash
+              run: |
+                  grep -n -i -E "error|exception|failed|missing|what went wrong" build.log | grep -v -i "warning" | tail -60 > err.txt || true
+                  i=0
+                  while read -r l; do i=$((i+1)); [ $i -le 9 ] && echo "::error::${l:0:900}"; done < <(awk 'NR%7==1' err.txt | tail -9)
+                  msg=$(tail -c 3500 err.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
+                  echo "::error title=build-tail::$msg"
 
             - name: Rename
               shell: bash
